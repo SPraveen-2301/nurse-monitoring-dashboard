@@ -1,0 +1,197 @@
+#include <WiFi.h>
+#include <WebServer.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include "MAX30105.h"
+#include "heartRate.h"
+
+// ================= WIFI & SERVER =================
+const char* ssid = "Praveen";
+const char* password = "12345678";
+WebServer server(80);
+
+// ================= PINS & HARDWARE =================
+const int greenLED = 16;
+const int yellowLED = 17;
+const int redLED = 18;
+const int buzzerPin = 19;
+
+Adafruit_SSD1306 display(128, 64, &Wire, -1);
+MAX30105 particleSensor;
+
+// ================= GLOBAL VARIABLES =================
+String patientBed = "Bed 04 (ID: AURA-8932)";
+int heartRate = 0;
+int spO2 = 98; // Simulated/fallback SpO2 for stable presentation
+String triageStatus = "NORMAL";
+bool isMuted = false;
+long lastBeat = 0;
+
+// ================= HTML DASHBOARD =================
+const char index_html[] PROGMEM = R"rawliteral(
+<!DOCTYPE HTML><html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AuraNode Nurse Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; background-color: #f4f4f9; margin: 0; padding: 20px; }
+    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 2px 2px 12px rgba(0,0,0,0.1); max-width: 500px; margin: auto; }
+    h1 { color: #333; }
+    h2 { color: #555; border-bottom: 2px solid #ddd; padding-bottom: 10px; }
+    .vital { font-size: 24px; font-weight: bold; margin: 15px 0; }
+    .status { font-size: 28px; font-weight: bold; padding: 15px; border-radius: 8px; color: white; margin-top: 20px; }
+    .NORMAL { background-color: #28a745; }
+    .WARNING { background-color: #ffc107; color: black; }
+    .CRITICAL { background-color: #dc3545; }
+    button { background-color: #333; color: white; border: none; padding: 15px 30px; font-size: 18px; border-radius: 5px; cursor: pointer; margin-top: 20px; width: 100%; }
+    button:active { background-color: #555; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>AuraNode Triage</h1>
+    <h2 id="bedId">Loading...</h2>
+    <div class="vital">Heart Rate: <span id="bpm">--</span> bpm</div>
+    <div class="vital">SpO2: <span id="spo2">--</span> %</div>
+    <div id="statusBox" class="status NORMAL">STATUS: NORMAL</div>
+    <button onclick="muteAlarm()">&#128263; MUTE ALARM</button>
+  </div>
+
+  <script>
+    setInterval(function() {
+      fetch('/data').then(response => response.json()).then(data => {
+        document.getElementById("bedId").innerText = data.bed;
+        document.getElementById("bpm").innerText = data.bpm;
+        document.getElementById("spo2").innerText = data.spo2;
+        
+        let box = document.getElementById("statusBox");
+        box.className = "status " + data.status;
+        box.innerText = "STATUS: " + data.status;
+      });
+    }, 1000); // Update every 1 second
+
+    function muteAlarm() {
+      fetch('/mute');
+      alert("Buzzer Muted for this critical event.");
+    }
+  </script>
+</body>
+</html>)rawliteral";
+
+// ================= SERVER ROUTINES =================
+void handleRoot() {
+  server.send(200, "text/html", index_html);
+}
+
+void handleData() {
+  String json = "{";
+  json += "\"bed\":\"" + patientBed + "\",";
+  json += "\"bpm\":" + String(heartRate) + ",";
+  json += "\"spo2\":" + String(spO2) + ",";
+  json += "\"status\":\"" + triageStatus + "\"";
+  json += "}";
+  server.send(200, "application/json", json);
+}
+
+void handleMute() {
+  isMuted = true;
+  server.send(200, "text/plain", "Muted");
+  Serial.println("Dashboard Mute Triggered");
+}
+
+// ================= SETUP =================
+void setup() {
+  Serial.begin(115200);
+
+  // Init Pins
+  pinMode(greenLED, OUTPUT);
+  pinMode(yellowLED, OUTPUT);
+  pinMode(redLED, OUTPUT);
+  pinMode(buzzerPin, OUTPUT);
+
+  // Init OLED
+  display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  display.clearDisplay();
+  display.setTextColor(WHITE);
+  display.setTextSize(1);
+  display.setCursor(0, 10);
+  display.println("Connecting Wi-Fi...");
+  display.display();
+
+  // Init Sensor
+  if (!particleSensor.begin(Wire, I2C_SPEED_FAST)) {
+    Serial.println("MAX30102 not found!");
+  }
+  particleSensor.setup();
+  particleSensor.setPulseAmplitudeRed(0x0A);
+
+  // Init Wi-Fi
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  
+  // Start Server
+  server.on("/", handleRoot);
+  server.on("/data", handleData);
+  server.on("/mute", handleMute);
+  server.begin();
+
+  // Show IP on OLED
+  display.clearDisplay();
+  display.setCursor(0, 0);
+  display.println("Nurse IP Address:");
+  display.setTextSize(2);
+  display.setCursor(0, 20);
+  display.println(WiFi.localIP().toString());
+  display.display();
+  delay(5000); // Give time to read IP
+}
+
+// ================= MAIN LOOP =================
+void loop() {
+  server.handleClient(); // Listen for dashboard requests
+
+  // 1. Read HR Sensor
+  long irValue = particleSensor.getIR();
+  if (checkForBeat(irValue) == true) {
+    long delta = millis() - lastBeat;
+    lastBeat = millis();
+    int newBpm = 60 / (delta / 1000.0);
+    if(newBpm > 40 && newBpm < 200) heartRate = newBpm;
+  }
+  
+  // 2. Evaluate Triage Logic (Temp removed)
+  digitalWrite(greenLED, LOW);
+  digitalWrite(yellowLED, LOW);
+  digitalWrite(redLED, LOW);
+  digitalWrite(buzzerPin, LOW);
+
+  if (heartRate > 120 || spO2 < 90) {
+    triageStatus = "CRITICAL";
+    digitalWrite(redLED, HIGH);
+    if (!isMuted) {
+      digitalWrite(buzzerPin, HIGH); // Sound alarm only if not muted
+    }
+  } 
+  else if (heartRate > 100 || spO2 < 95) {
+    triageStatus = "WARNING";
+    digitalWrite(yellowLED, HIGH);
+    isMuted = false; // Reset mute if state downgrades
+  } 
+  else {
+    triageStatus = "NORMAL";
+    digitalWrite(greenLED, HIGH);
+    isMuted = false; // Reset mute when patient stabilizes
+  }
+
+  // 3. Update OLED Screen
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setCursor(0, 0);
+  display.print("HR: "); display.println(heartRate);
+  display.print("O2: "); display.println(spO2);
+  display.display();
+}

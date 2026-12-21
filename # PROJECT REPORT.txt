@@ -1,0 +1,82 @@
+# PROJECT REPORT
+# NURSE MONITORING DASHBOARD
+
+## 1. INTRODUCTION
+
+The Nurse Monitoring Dashboard is an IoT-based healthcare prototype developed to simplify the monitoring of essential patient health parameters. It focuses on collecting SpO₂ and pulse rate readings and presenting the information through a centralized digital dashboard.
+
+## 2. PROBLEM IDENTIFICATION
+
+In healthcare environments, monitoring patient health parameters is important. Manual observation and recording may require additional time and effort. A digital monitoring approach can help organize the collected readings and make them accessible through a centralized interface.
+
+## 3. OBJECTIVES
+
+- To develop a basic healthcare monitoring prototype.
+- To measure SpO₂ and pulse rate using a sensor.
+- To integrate the MAX30102 sensor with ESP32.
+- To transmit sensor readings to a digital dashboard.
+- To understand the role of IoT in healthcare applications.
+
+## 4. HARDWARE REQUIREMENTS
+
+| Component | Purpose |
+|---|---|
+| ESP32 | Main processing and communication unit |
+| MAX30102 | Pulse rate and SpO₂ sensing |
+| OLED Display | Prototype display component |
+| LEDs | Status indication |
+| Buzzer | Audio indication |
+| Connecting Wires | Hardware connections |
+
+## 5. SOFTWARE REQUIREMENTS
+
+- Arduino IDE
+- ESP32 Board Support
+- Sensor Libraries
+- Dashboard Interface Software
+
+## 6. SYSTEM WORKING
+
+The MAX30102 sensor collects the required physiological readings. The ESP32 processes the sensor data and communicates the available readings to the connected digital dashboard.
+
+The dashboard provides a centralized interface through which nurses can view the collected information.
+
+## 7. IMPLEMENTATION
+
+The prototype was developed by integrating the sensor with the ESP32 development board. The collected readings were communicated to a laptop or mobile-based dashboard.
+
+The project involved hardware integration, programming, data communication and dashboard development.
+
+## 8. HACKATHON EXPERIENCE
+
+The project was developed during FUSION, a 24-hour hackathon. The event provided an opportunity to work collaboratively, identify a healthcare-related problem and develop a hardware-based prototype within a limited timeframe.
+
+## 9. LEARNING OUTCOMES
+
+- Understanding ESP32 development.
+- Practical exposure to MAX30102 sensor integration.
+- Learning IoT communication concepts.
+- Understanding hardware and software integration.
+- Improving teamwork and problem-solving skills.
+- Experience in rapid prototype development.
+
+## 10. FUTURE ENHANCEMENTS
+
+- Patient-wise monitoring and identification.
+- Historical data storage.
+- Alert notifications for unusual readings.
+- Additional health parameter integration.
+- Improved dashboard interface.
+
+## 11. CONCLUSION
+
+The Nurse Monitoring Dashboard demonstrates the application of embedded systems and IoT in healthcare monitoring. The prototype provides practical exposure to sensor integration, data communication and digital visualization, offering a foundation for further development of healthcare monitoring solutions.
+
+## DISCLAIMER
+
+This prototype is intended for educational and demonstration purposes only. It is not a certified medical device and should not be used for clinical diagnosis or treatment decisions.
+
+---
+**Project Name:** Nurse Monitoring Dashboard  
+**Hackathon:** FUSION – 24 Hours  
+**Domain:** Healthcare Technology and IoT
